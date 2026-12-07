@@ -1,0 +1,90 @@
+# Loads .env (if present) and exports it, so the app sees it as OS environment.
+-include .env
+export
+
+BINARY  := server
+VERSION ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
+# Prod flags: stamp version, strip symbols (-s -w), drop local paths.
+LDFLAGS := -s -w -X main.version=$(VERSION)
+IMAGE   ?= template-go-back-end
+
+.DEFAULT_GOAL := help
+.PHONY: help dev run build start test test-race cover lint fix fmt check tidy upgrade \
+        jet db-up db-down db-reset db-logs db-psql db-schema docker-build clean
+
+help: ## Show this help
+	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+# ── Develop ──────────────────────────────────────────────────────────────────
+dev: ## Hot-reload server (air)
+	go tool air -c .air.toml
+
+run: ## Run once without reload
+	go run ./cmd/server
+
+build: ## Production binary at ./bin/server
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o ./bin/$(BINARY) ./cmd/server
+
+start: build ## Build, then run the binary in production mode
+	APP_ENV=production ./bin/$(BINARY)
+
+# ── Quality gate ─────────────────────────────────────────────────────────────
+check: lint test ## The gate: lint + tests. Must pass before every commit
+
+test: ## Unit + DB tests (DB tests skip when TEST_DATABASE_URL is unset)
+	go test ./...
+
+test-race: ## Tests with the race detector
+	go test -race ./...
+
+cover: ## Tests with coverage report (coverage.html)
+	go test -coverprofile=coverage.out ./...
+	go tool cover -html=coverage.out -o coverage.html
+
+lint: ## golangci-lint, zero-issues gate (read-only)
+	golangci-lint run ./...
+
+fix: ## Auto-fix what lint can, then lint again
+	golangci-lint run --fix ./...
+	golangci-lint run ./...
+
+fmt: ## Formatters only (gofumpt + gci import order)
+	golangci-lint fmt ./...
+
+tidy: ## go mod tidy
+	go mod tidy
+
+upgrade: ## Bump every module and tool, then `make check` before committing
+	go get -u ./... && go get -u tool && go mod tidy
+
+# ── Schema (owned by Prisma, see db/prisma/README.md) ────────────────────────
+jet: ## Regenerate internal/database/jet from db/prisma/migration.sql (needs TEST_DATABASE_URL)
+	go run ./tools/jetgen
+
+# ── Database (compose.yaml) ──────────────────────────────────────────────────
+db-up: ## Start PostgreSQL (databases app + app_test)
+	docker compose up -d --wait db
+
+db-down: ## Stop PostgreSQL (keeps data)
+	docker compose down
+
+db-reset: ## Delete the PostgreSQL volume and start fresh (ALL LOCAL DATA IS LOST)
+	docker compose down -v
+	docker compose up -d --wait db
+
+db-logs: ## Tail PostgreSQL logs
+	docker compose logs -f db
+
+db-psql: ## psql shell into the dev database
+	docker compose exec db psql -U app -d app
+
+db-schema: ## Local dev only: build db/prisma/migration.sql into the empty dev database (elsewhere, Prisma migrates)
+	docker compose exec -T db psql -v ON_ERROR_STOP=1 -U app -d app < db/prisma/migration.sql
+
+# ── Release ──────────────────────────────────────────────────────────────────
+docker-build: ## Build the production image
+	docker build --build-arg APP_VERSION=$(VERSION) -t $(IMAGE):$(VERSION) .
+
+clean: ## Remove build output
+	go clean
+	rm -rf bin tmp coverage.out coverage.html

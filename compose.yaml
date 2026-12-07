@@ -1,0 +1,41 @@
+# Local development.
+#   make db-up                                PostgreSQL only (app + app_test); run the app on the host with `make dev`
+#   docker compose --profile app up --build   also builds and runs the production image against it
+name: template-go-back-end
+
+services:
+  db:
+    image: postgres:18.3
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    ports:
+      # DB_PORT=55432 make db-up if a local PostgreSQL already holds 5432 (then update DATABASE_URL too)
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./deploy/postgres/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  app:
+    profiles: ["app"]
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      PORT: "8080"
+      DATABASE_URL: postgres://app:app@db:5432/app?sslmode=disable
+      # Local only; never reuse outside this compose file
+      API_KEY: local-compose-api-key-change-me-0000000000
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  db-data:
