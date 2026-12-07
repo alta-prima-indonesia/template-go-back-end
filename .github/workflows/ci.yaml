@@ -89,3 +89,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build --build-arg APP_VERSION=${{ github.sha }} -t app:ci .
+
+  # The one check the staging and main rulesets require ("validate"). It reports
+  # the result of every job above, so jobs can be added or renamed without
+  # touching the rulesets.
+  validate:
+    if: always()
+    needs: [lint, jet, test, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every CI job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for r in $RESULTS; do
+            [ "$r" = success ] || { echo "::error::a required CI job did not succeed ($r)"; exit 1; }
+          done
