@@ -112,3 +112,7 @@ The service declares the interface it needs (for example `type userStore interfa
 3. `make test-race` when you touch concurrency.
 4. A change to the HTTP surface: `make dev` and `curl` the routes you touched, including the error paths.
 5. A change to the `Dockerfile`: `make docker-build`, run the image, and check that `docker inspect` shows it as healthy.
+
+## 10. Branches
+
+Changes flow `working branch → development → staging → main`. Branch from `development` and open the pull request against `development`. Changes reach `staging` and then `main` only through promotion pull requests, never through direct pushes. CI runs on every pull request and on pushes to those three branches.
