@@ -1,0 +1,334 @@
+version: "2"
+
+run:
+  timeout: 5m
+  modules-download-mode: readonly
+  tests: true
+  relative-path-mode: gomod
+
+linters:
+  default: none
+  enable:
+    # --- Bug prevention (core set, do not remove) ---
+    - errcheck # Unchecked errors
+    - govet # Suspicious constructs (printf verbs, struct tags, etc.)
+    - staticcheck # Static analysis (includes gosimple and stylecheck)
+    - unused # Dead code
+    - ineffassign # Assignments that are never used
+
+    # --- Correctness (subtle bugs errcheck cannot catch) ---
+    - nilerr # Returning nil when err != nil
+    - errorlint # Correct %w wrapping, errors.Is/As usage
+    - nilnil # Simultaneous return of nil value and nil error
+    - wrapcheck # Errors from external packages must be wrapped
+    - forcetypeassert # Type assertions require the ', ok' form
+    - fatcontext # Context captured in loops or goroutines
+    - containedctx # Context must not be stored in structs
+    - reassign # Package-level variables must not be reassigned
+    - makezero # Slices declared with non-zero length then appended to
+    - durationcheck # Ambiguous durations without a time unit
+
+    # --- Raw SQL via pgx (no ORM): rows must be closed/checked, calls take ctx ---
+    - rowserrcheck # rows.Err() must be checked after iteration (repository layer)
+    - sqlclosecheck # Rows/Tx must be closed (leaked rows pin pooled PostgreSQL connections)
+    - noctx # Network/DB calls must take ctx: always propagate the request context
+
+    # --- Dependency discipline: new modules need review (see depguard below) ---
+    - depguard # Only stdlib + allow-listed modules are importable (see settings)
+
+    # --- Graceful shutdown is mandatory: ---
+    # log.Fatal / os.Exit outside main bypasses it, so they are banned there.
+    - forbidigo
+
+    # --- Modern best practices ---
+    - revive # Coding standards (golint replacement)
+    - gocritic # Opinionated diagnostics (bugs, style, performance)
+    - modernize # Modern Go idioms (min/max, slices/maps stdlib, iterators)
+    - intrange # Prefer `for i := range n` (Go 1.22+)
+    - unconvert # Redundant type conversions
+    - unparam # Unused function parameters
+    - usestdlibvars # Prefer stdlib constants (e.g. http.MethodGet)
+    - tagalign # Aligned struct tags
+    - exptostd # Use stdlib instead of x/exp equivalents
+    - gochecknoglobals # No mutable global vars (const is allowed)
+    - gochecknoinits # No func init()
+    - asciicheck # Identifiers must be ASCII
+
+    # --- Security ---
+    - gosec
+
+    # --- Complexity (advisory thresholds, see settings) ---
+    - gocyclo # Cyclomatic complexity
+    - gocognit # Cognitive complexity
+    - nestif # Deeply nested if statements
+    - dupl # Duplicated code blocks
+    - funlen # Overly long functions
+
+    # --- Style and readability ---
+    - misspell # Common typos
+    - dupword # Duplicated words
+    - godot # Comments must end with a period
+    - whitespace # Redundant blank lines
+    - godox # TODO/FIXME/HACK markers
+
+    # --- Performance ---
+    - prealloc # Slices that should be preallocated
+    - perfsprint # fmt.Sprintf replaceable with faster alternatives
+
+    # --- Testing (stdlib testing only in v1; no testify, no mocks lib) ---
+    - thelper # Test helpers must call t.Helper()
+    - usetesting # Prefer t.Context(), t.TempDir(), t.Setenv()
+
+    # --- Meta ---
+    - nolintlint # Validate //nolint directives
+
+    # --- Hardening guards (zero findings today; they keep it that way) ---
+    - bodyclose # http.Response.Body must be closed (outbound HTTP clients)
+    - contextcheck # Non-inherited context in call chains (always propagate ctx)
+    - nilnesserr # Returning a nil error after checking a different non-nil one
+    - errchkjson # Unchecked/unsupported encoding/json errors
+    - musttag # Marshaled structs must carry explicit tags
+    - sloglint # Consistent log/slog usage (see settings)
+    - asasalint # []any passed as a single variadic any
+    - unqueryvet # SELECT * in raw SQL (repository layer, no ORM)
+    - bidichk # Trojan Source: dangerous Unicode bidi characters
+    - gocheckcompilerdirectives # Typos in //go: directives silently do nothing
+    - gomoddirectives # No replace/retract/toolchain surprises in go.mod
+    - recvcheck # Mixed value/pointer receivers on one type
+    - nosprintfhostport # Sprintf("%s:%d") breaks on IPv6; use net.JoinHostPort
+    - mirror # bytes/string conversion round-trips with direct alternatives
+
+    # --- Optional linters (enable per project need) ---
+
+    # Deep nil-dereference analysis. Slow, enable when chasing a nil panic.
+    # - nilaway
+
+    # testify users only. Not adopted in v1 (stdlib testing + hand mocks).
+    # - tenv
+    # - testifylint
+
+    # Strict style rules. Noisy, enable only if the team agrees.
+    # - wsl_v5
+    # - ireturn
+    # - lll
+    # - nlreturn
+
+    # --- Do not enable for this project ---
+    # - testpackage  # White-box tests (package foo) are allowed where they test unexported helpers.
+    # - exhaustive   # No sum-type enums; switch coverage is reviewed manually.
+    # - exhaustruct  # Forces every struct field; unusable with Echo/pgx config structs.
+    # - goconst      # Flags short table strings; prefer named constants where it matters.
+    # - maintidx     # Overlaps with gocognit
+    # - copyloopvar  # Obsolete since Go 1.22 (per-iteration loop variables)
+    # - cyclop       # Duplicates gocyclo
+    # - paralleltest # t.Parallel() is encouraged, not mandated.
+
+  settings:
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # Struct layout churn for negligible gain in a web app.
+        - shadow # Flags idiomatic `if err := ...; err != nil` in nested scopes.
+
+    staticcheck:
+      checks:
+        - all # SA + S + ST + QF; the linter's default drops several ST checks.
+
+    sloglint:
+      kv-only: true # Match existing style: slog.Error("msg", "key", val).
+      key-naming-case: snake
+      msg-style: lowercased
+      static-msg: true # Messages are constants; variable data goes in attrs.
+
+    revive:
+      rules:
+        - name: var-naming
+        - name: unexported-return
+        - name: time-naming
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: indent-error-flow
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: if-return
+        - name: increment-decrement
+        - name: var-declaration
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: blank-imports
+        - name: early-return
+        - name: unnecessary-stmt
+        - name: unused-parameter
+        - name: use-any
+        - name: use-errors-new
+
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - style
+        - performance
+      disabled-checks:
+        - unnamedResult
+        - hugeParam # Config is copied a handful of times at boot, never in hot paths.
+
+    depguard:
+      rules:
+        # Deny everything not explicitly allowed. Adding a module is a
+        # reviewed decision: add it here and in README.md "Stack" together.
+        main:
+          list-mode: strict # Anything not in allow is denied (explicit, not implied).
+          allow:
+            - $gostd
+            - github.com/alta-prima-indonesia/template-go-back-end # own module (cmd/, internal/, db/, tools/)
+            - github.com/labstack/echo/v5
+            - github.com/jackc/pgx/v5 # PostgreSQL driver + pool (pgxpool)
+            - github.com/go-jet/jet/v2 # Type-safe SQL builder (repository.go only, see rule below) + generator (tools/jetgen)
+            - golang.org/x/crypto/argon2 # Password hashing (internal/password), Argon2id as Bun.password
+            - github.com/shopspring/decimal # DECIMAL columns: money, never float64
+            - github.com/go-playground/validator/v10 # Request validation (httpx.Bind)
+        # go-jet must stay behind each module's repository.go, so leaving it
+        # later means rewriting repositories only. Generated model structs are
+        # plain Go and may be used anywhere.
+        jet-in-repository-only:
+          files:
+            - "**/internal/modules/**"
+            - "!**/repository*.go"
+          deny:
+            - pkg: github.com/go-jet/jet/v2
+              desc: "build SQL in the module's repository.go only (AGENTS.md)"
+            - pkg: github.com/alta-prima-indonesia/template-go-back-end/internal/database/jet/table
+              desc: "build SQL in the module's repository.go only (AGENTS.md)"
+            - pkg: github.com/alta-prima-indonesia/template-go-back-end/internal/database/jet/enum
+              desc: "build SQL in the module's repository.go only (AGENTS.md)"
+
+    forbidigo:
+      forbid:
+        # Startup failure exits nonzero inside cmd/server/main.go (excluded
+        # below); anywhere else these would skip deferred cleanup and the
+        # graceful shutdown (SHUTDOWN_TIMEOUT).
+        - pattern: ^os\.Exit$
+          msg: "return the error up to main instead (os.Exit lives in cmd/server only)"
+        - pattern: ^log\.Fatal.*$
+          msg: "log.Fatal bypasses graceful shutdown; return the error up to main"
+
+    unqueryvet:
+      # go-jet's AllColumns is an explicit, generated column list (not `*`),
+      # and COUNT(STAR) is not a row projection. Raw SQL strings stay checked.
+      check-sql-builders: false
+
+    gocyclo:
+      min-complexity: 15
+
+    gocognit:
+      min-complexity: 20
+
+    nestif:
+      min-complexity: 4
+
+    funlen:
+      lines: 120
+      statements: 60
+      ignore-comments: true
+
+    dupl:
+      threshold: 250 # Default 150 flags intentionally parallel handlers.
+
+    errcheck:
+      check-type-assertions: false # Covered by forcetypeassert
+      check-blank: true
+
+    gosec:
+      excludes:
+        - G104 # Covered by errcheck
+      severity: low # Report every severity...
+      confidence: medium # ...but not low-confidence guesses (e.g. G101 on "X-CSRF-Token").
+
+    godot:
+      scope: declarations
+      capital: true
+      period: true
+
+    misspell:
+      locale: US # Code and comments are in English.
+
+    wrapcheck:
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - errors.Unwrap(
+        - .Error(
+
+    godox:
+      keywords:
+        - TODO
+        - FIXME
+        - HACK
+        - BUG
+
+    nolintlint:
+      require-explanation: true # //nolint requires a reason
+      require-specific: true # //nolint:errcheck, not bare //nolint
+      allow-unused: false # Unused //nolint is an error
+
+  exclusions:
+    generated: strict # Skips files marked "Code generated ... DO NOT EDIT" (go-jet output in internal/database/jet).
+    warn-unused: true
+    rules:
+      # Tests: relaxed duplication and complexity checks.
+      - path: _test\.go
+        linters:
+          - dupl
+          - gocyclo
+          - gocognit
+          - funlen
+          - wrapcheck
+          - gochecknoglobals
+
+      # Entry point: startup failure must exit nonzero, and wiring may be long
+      # as long as complexity stays low. NOTE: gochecknoglobals is intentionally
+      # NOT excluded here — wiring (db, repo, svc, handler) must be local so
+      # graceful shutdown can close what main opened.
+      - path: (^|/)main\.go$
+        linters:
+          - gocyclo
+          - funlen
+          - forbidigo
+
+      # Echo handlers and middleware return framework results (c.JSON,
+      # next(c), *httpx.Error) as their idiom; wrapping those returns in
+      # fmt.Errorf would hide the status from the error handler.
+      - path: internal/(httpx|middleware|modules/.+)/
+        linters:
+          - wrapcheck
+
+formatters:
+  enable:
+    - gofmt
+    - gci # Deterministic import grouping (stdlib, third-party, local)
+    # Stricter gofmt superset. Was disabled for false positives in the copy
+    # bundled with golangci-lint 2.11.4; `fmt --diff` and `run` agree since 2.15.
+    - gofumpt
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/alta-prima-indonesia/template-go-back-end)
+      custom-order: true # Honor the section order above: stdlib, third-party, local
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+output:
+  formats:
+    text:
+      path: stdout
+      print-linter-name: true
+      print-issued-lines: true
+      colors: true
+  sort-order:
+    - linter
+    - file

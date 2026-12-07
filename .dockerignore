@@ -1,0 +1,17 @@
+# The Dockerfile copies go.mod, go.sum, cmd/ and internal/ only; this keeps the build context small.
+.git
+.github
+.claude
+.vscode
+.idea
+.env
+.env.*
+bin
+tmp
+coverage.*
+*.md
+deploy
+db
+tools
+Dockerfile
+compose*.yaml
