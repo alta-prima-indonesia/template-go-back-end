@@ -115,4 +115,4 @@ The service declares the interface it needs (for example `type userStore interfa
 
 ## 10. Branches
 
-Changes flow `working branch → development → staging → main`. Branch from `development` and open the pull request against `development`. Changes reach `staging` and then `main` only through promotion pull requests, never through direct pushes. CI runs on every pull request and on pushes to those three branches.
+Changes flow `working branch → development → staging → main`. Branch from `development` and open the pull request against `development`. Changes reach `staging` and then `main` only through promotion pull requests, never through direct pushes. CI runs on every pull request and on pushes to those three branches. The `staging` and `main` rulesets require one status check, `validate`: a job in `ci.yaml` that passes only when every other CI job passed. Keep that job name when you change the workflow.
