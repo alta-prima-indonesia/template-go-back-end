@@ -22,7 +22,7 @@ What is included:
 
 | Layer | Technology |
 | :--- | :--- |
-| Language | Go 1.27 |
+| Language | Go 1.27 (patch pinned in `go.mod` and the `Dockerfile`) |
 | HTTP | Echo v5 (`github.com/labstack/echo/v5`) |
 | Database | PostgreSQL 18 via `pgx/v5` (`pgxpool`, pure Go, no CGo) |
 | Schema | Owned by Prisma (separate repository); `db/prisma/migration.sql` is a copy |
@@ -81,6 +81,9 @@ Run `make` (or `make help`) for the full list.
 | `make check` | **The gate**: lint + tests. Must pass before every commit |
 | `make test` / `make test-race` / `make cover` | Tests, with the race detector, with a coverage report |
 | `make lint` / `make fix` / `make fmt` | Lint (read-only), auto-fix, format only |
+| `make vuln` / `make tidy-check` | govulncheck and the `go mod tidy` check, as CI runs them |
+| `make nilaway` | Deep nil-dereference analysis (advisory, slow) |
+| `make hooks` | Enable the pre-commit hook (lints the code you changed) in this clone |
 | `make build` / `make start` | Static binary at `./bin/server`, then run it in production mode |
 | `make jet` | Regenerate `internal/database/jet` from `db/prisma/migration.sql` (needs `TEST_DATABASE_URL`) |
 | `make db-up` / `db-down` / `db-reset` / `db-psql` | Local PostgreSQL (compose) |

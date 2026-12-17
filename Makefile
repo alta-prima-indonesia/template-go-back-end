@@ -11,9 +11,15 @@ IMAGE   ?= template-go-back-end
 # between releases, so another version can pass here and fail in CI.
 GOLANGCI_LINT_VERSION := v2.15.0
 GOLANGCI_LINT := golangci-lint
+# Analysis tools run with `go run module@version`: pinned, cached after the first
+# build, and never added to go.mod. GOTOOLCHAIN makes them build with go.mod's Go;
+# otherwise `go run` picks the tool's own minimum Go, which cannot load this module.
+GOVULNCHECK_VERSION := v1.11.0
+NILAWAY_VERSION     := v0.0.0-20261216182551-63d69da2df3d
+GORUN_TOOL          := GOTOOLCHAIN=$$(go env GOVERSION) go run
 
 .DEFAULT_GOAL := help
-.PHONY: help dev run build start test test-race cover lint lint-version fix fmt check tidy upgrade \
+.PHONY: help dev run build start test test-race cover lint lint-version fix fmt vuln nilaway tidy-check hooks check tidy upgrade \
         jet db-up db-down db-reset db-logs db-psql db-schema docker-build clean
 
 help: ## Show this help
@@ -60,6 +66,20 @@ fix: lint-version ## Auto-fix what lint can, then lint again
 
 fmt: lint-version ## Formatters only (gofumpt + gci import order)
 	$(GOLANGCI_LINT) fmt ./...
+
+vuln: ## Known vulnerabilities reachable from this code (stdlib + modules), as CI runs it
+	$(GORUN_TOOL) golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+
+nilaway: ## Deep nil-dereference analysis (advisory, slow; not in CI or make check)
+	$(GORUN_TOOL) go.uber.org/nilaway/cmd/nilaway@$(NILAWAY_VERSION) \
+	  -include-pkgs=github.com/alta-prima-indonesia/template-go-back-end ./...
+
+tidy-check: ## Fail if go.mod/go.sum differ from what `go mod tidy` writes, as CI runs it
+	go mod tidy -diff
+
+hooks: ## Use .githooks/ (pre-commit: lint changed code) in this clone
+	git config core.hooksPath .githooks
+	@echo "pre-commit hook enabled; skip once with: git commit --no-verify"
 
 tidy: ## go mod tidy
 	go mod tidy

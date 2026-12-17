@@ -336,15 +336,11 @@ linters:
     generated: strict # Skips files marked "Code generated ... DO NOT EDIT" (go-jet output in internal/database/jet).
     warn-unused: true
     rules:
-      # Tests: relaxed duplication and complexity checks.
-      - path: _test\.go
-        linters:
-          - dupl
-          - gocyclo
-          - gocognit
-          - funlen
-          - wrapcheck
-          - gochecknoglobals
+      # Tests follow the same rules as production code. A blanket _test.go
+      # rule for dupl/funlen/gocyclo/gocognit/wrapcheck/gochecknoglobals was
+      # removed: it suppressed nothing (warn-unused reported it on every run).
+      # If a table test outgrows funlen, split it or add a narrow rule here
+      # (path + linter + reason), not the old blanket one.
 
       # Entry point: startup failure must exit nonzero, and wiring may be long
       # as long as complexity stays low. NOTE: gochecknoglobals is intentionally

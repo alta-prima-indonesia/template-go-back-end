@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Keep in step with the `go` line in go.mod.
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 
 # ───────────── builder ─────────────
 FROM golang:${GO_VERSION} AS builder
