@@ -23,7 +23,7 @@ jobs:
           go-version-file: go.mod
       - uses: golangci/golangci-lint-action@v8
         with:
-          version: v2.15.0
+          version: v2.15.0 # Keep in step with GOLANGCI_LINT_VERSION in the Makefile.
 
   # internal/database/jet must match db/prisma/migration.sql: regenerate and fail on any diff.
   jet:

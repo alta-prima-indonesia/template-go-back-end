@@ -37,7 +37,7 @@ What is included:
 ## Prerequisites
 
 - Go 1.27+
-- golangci-lint v2: `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest`
+- golangci-lint v2.15.0, the version CI pins (`make lint` checks it): `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0`, built with a Go at least as new as `go.mod`'s (an older build refuses to load this module)
 - Docker (for local PostgreSQL), or any PostgreSQL 14+ that `DATABASE_URL` can reach
 
 ## Quick Start

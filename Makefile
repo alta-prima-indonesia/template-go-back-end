@@ -7,9 +7,13 @@ VERSION ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 # Prod flags: stamp version, strip symbols (-s -w), drop local paths.
 LDFLAGS := -s -w -X main.version=$(VERSION)
 IMAGE   ?= template-go-back-end
+# Same version as the lint job in .github/workflows/ci.yaml: linters change
+# between releases, so another version can pass here and fail in CI.
+GOLANGCI_LINT_VERSION := v2.15.0
+GOLANGCI_LINT := golangci-lint
 
 .DEFAULT_GOAL := help
-.PHONY: help dev run build start test test-race cover lint fix fmt check tidy upgrade \
+.PHONY: help dev run build start test test-race cover lint lint-version fix fmt check tidy upgrade \
         jet db-up db-down db-reset db-logs db-psql db-schema docker-build clean
 
 help: ## Show this help
@@ -41,15 +45,21 @@ cover: ## Tests with coverage report (coverage.html)
 	go test -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out -o coverage.html
 
-lint: ## golangci-lint, zero-issues gate (read-only)
-	golangci-lint run ./...
+lint: lint-version ## golangci-lint, zero-issues gate (read-only)
+	$(GOLANGCI_LINT) run ./...
 
-fix: ## Auto-fix what lint can, then lint again
-	golangci-lint run --fix ./...
-	golangci-lint run ./...
+lint-version: ## Fail unless golangci-lint is the version CI pins
+	@v=$$($(GOLANGCI_LINT) version --short 2>/dev/null); [ "v$$v" = "$(GOLANGCI_LINT_VERSION)" ] || { \
+	  echo "golangci-lint $(GOLANGCI_LINT_VERSION) required (found: $${v:-none}). Build it with a Go >= go.mod's:"; \
+	  echo "  go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)"; \
+	  exit 1; }
 
-fmt: ## Formatters only (gofumpt + gci import order)
-	golangci-lint fmt ./...
+fix: lint-version ## Auto-fix what lint can, then lint again
+	$(GOLANGCI_LINT) run --fix ./...
+	$(GOLANGCI_LINT) run ./...
+
+fmt: lint-version ## Formatters only (gofumpt + gci import order)
+	$(GOLANGCI_LINT) fmt ./...
 
 tidy: ## go mod tidy
 	go mod tidy

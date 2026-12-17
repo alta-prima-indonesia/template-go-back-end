@@ -129,6 +129,7 @@ func TestListDynamicFilters(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			items, meta, err := svc.List(t.Context(), page, tt.filter)
 			if err != nil {
 				t.Fatalf("list: %v", err)
