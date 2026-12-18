@@ -111,10 +111,10 @@ The service declares the interface it needs (for example `type userStore interfa
 1. `make check`: lint with zero issues, and tests (DB tests need `TEST_DATABASE_URL`, which `.env` provides after `make db-up`).
 2. After a schema copy: `make jet`, then `make check`. CI fails if `internal/database/jet` does not match `db/prisma/migration.sql`.
 3. `make test-race` when you touch concurrency.
-4. After bumping a module or Go: `make vuln` and `make tidy-check` (CI runs both). A govulncheck finding in the standard library is fixed by raising the `go` line in `go.mod` and `GO_VERSION` in the `Dockerfile` to the patched release.
+4. After bumping a module or Go: `make vuln` and `make tidy-check` (CI runs both on `staging` and `main`). A govulncheck finding in the standard library is fixed by raising the `go` line in `go.mod` and `GO_VERSION` in the `Dockerfile` to the patched release.
 5. A change to the HTTP surface: `make dev` and `curl` the routes you touched, including the error paths.
 6. A change to the `Dockerfile`: `make docker-build`, run the image, and check that `docker inspect` shows it as healthy.
 
 ## 10. Branches
 
-Changes flow `working branch → development → staging → main`. Branch from `development` and open the pull request against `development`. Changes reach `staging` and then `main` only through promotion pull requests, never through direct pushes. CI runs on every pull request and on pushes to those three branches. The `staging` and `main` rulesets require one status check, `validate`: a job in `ci.yaml` that passes only when every other CI job passed. Keep that job name when you change the workflow.
+Changes flow `working branch → development → staging → main`. Branch from `development` and open the pull request against `development`. Changes reach `staging` and then `main` only through promotion pull requests, never through direct pushes. CI runs only on pull requests into `staging` and `main` and on pushes to them, not on `development`: run `make check` before you open or merge a pull request into `development`, because nothing else checks it there. The `staging` and `main` rulesets require one status check, `validate`: a job in `ci.yaml` that passes only when every other CI job passed. Keep that job name when you change the workflow.

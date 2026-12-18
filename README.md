@@ -81,7 +81,7 @@ Run `make` (or `make help`) for the full list.
 | `make check` | **The gate**: lint + tests. Must pass before every commit |
 | `make test` / `make test-race` / `make cover` | Tests, with the race detector, with a coverage report |
 | `make lint` / `make fix` / `make fmt` | Lint (read-only), auto-fix, format only |
-| `make vuln` / `make tidy-check` | govulncheck and the `go mod tidy` check, as CI runs them |
+| `make vuln` / `make tidy-check` | govulncheck and the `go mod tidy` check, as CI runs them (on `staging` and `main`) |
 | `make nilaway` | Deep nil-dereference analysis (advisory, slow) |
 | `make hooks` | Enable the pre-commit hook (lints the code you changed) in this clone |
 | `make build` / `make start` | Static binary at `./bin/server`, then run it in production mode |
