@@ -1,0 +1,32 @@
+# Weekly update pull requests, grouped so each ecosystem opens at most one PR a week.
+# Every PR runs CI (lint, vuln, tests); merge only when it is green.
+#
+# Not covered, bump by hand: the `go` line in go.mod together with GO_VERSION in the Dockerfile,
+# and the tool versions pinned in the Makefile (GOLANGCI_LINT_VERSION also sits in ci.yaml,
+# GOVULNCHECK_VERSION too). A govulncheck failure in CI is the usual cue for a Go patch release.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go-modules:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Base images in the Dockerfile (golang builder, distroless runner).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      docker-images:
+        patterns: ["*"]
