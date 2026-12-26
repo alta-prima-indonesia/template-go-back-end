@@ -28,8 +28,10 @@ linters:
     - makezero # Slices declared with non-zero length then appended to
     - durationcheck # Ambiguous durations without a time unit
 
-    # --- Raw SQL via pgx (no ORM): rows must be closed/checked, calls take ctx ---
-    - rowserrcheck # rows.Err() must be checked after iteration (repository layer)
+    # --- database/sql + pgx under go-jet: rows/tx closed and checked, calls take ctx ---
+    # go-jet's QueryContext closes its own rows; these guard any hand-written
+    # rows loop (dbtest, health checks, a future raw query).
+    - rowserrcheck # rows.Err() must be checked after iteration
     - sqlclosecheck # Rows/Tx must be closed (leaked rows pin pooled PostgreSQL connections)
     - noctx # Network/DB calls must take ctx: always propagate the request context
 
@@ -90,22 +92,35 @@ linters:
     - musttag # Marshaled structs must carry explicit tags
     - sloglint # Consistent log/slog usage (see settings)
     - asasalint # []any passed as a single variadic any
-    - unqueryvet # SELECT * in raw SQL (repository layer, no ORM)
+    - unqueryvet # SELECT * in raw SQL strings (go-jet builders are exempt, see settings)
     - bidichk # Trojan Source: dangerous Unicode bidi characters
     - gocheckcompilerdirectives # Typos in //go: directives silently do nothing
     - gomoddirectives # No replace/retract/toolchain surprises in go.mod
     - recvcheck # Mixed value/pointer receivers on one type
     - nosprintfhostport # Sprintf("%s:%d") breaks on IPv6; use net.JoinHostPort
     - mirror # bytes/string conversion round-trips with direct alternatives
+    - predeclared # Shadowing len, new, max, min, clear... (silent bugs since Go 1.21)
+    - wastedassign # Values assigned and overwritten before any read
+    - errname # Sentinel errors are ErrX, error types are XError
+    - exhaustive # Switches over typed enums cover every value (see settings)
+    - iotamixing # iota const blocks must not mix in unrelated constants
+    - tparallel # t.Parallel() used consistently in a test and its subtests
+    - embeddedstructfieldcheck # Embedded fields first; no embedded sync.Mutex (leaks Lock/Unlock)
+    - iface # Interface pollution: identical or unused interfaces (services own small ones)
+    - inamedparam # Interface method parameters are named (consumer-owned interfaces are docs)
+    - nakedret # No naked returns in non-trivial functions
+    - dogsled # No x, _, _, _ := f()
+    - goprintffuncname # Printf-like helpers end in f, so govet checks their verbs
+    - godoclint # Godoc shape: starts with the symbol name, no duplicate package docs
 
     # --- Optional linters (enable per project need) ---
 
-    # Deep nil-dereference analysis. Slow, enable when chasing a nil panic.
-    # - nilaway
-
     # testify users only. Not adopted in v1 (stdlib testing + hand mocks).
-    # - tenv
     # - testifylint
+    #
+    # Not built in: nilaway (deep nil analysis) needs a custom build through the
+    # module plugin system (`golangci-lint custom` + .custom-gcl.yml). tenv no
+    # longer exists in v2; usetesting replaced it.
 
     # Strict style rules. Noisy, enable only if the team agrees.
     # - wsl_v5
@@ -115,9 +130,13 @@ linters:
 
     # --- Do not enable for this project ---
     # - testpackage  # White-box tests (package foo) are allowed where they test unexported helpers.
-    # - exhaustive   # No sum-type enums; switch coverage is reviewed manually.
     # - exhaustruct  # Forces every struct field; unusable with Echo/pgx config structs.
     # - goconst      # Flags short table strings; prefer named constants where it matters.
+    # - err113       # Static sentinel errors for every message; *httpx.Error already gives stable codes.
+    # - mnd          # Flags config defaults (8080, 10s) that are clearer inline.
+    # - canonicalheader # Wants "X-Api-Key"; Go canonicalizes anyway and X-API-Key is the documented contract.
+    # - noinlineerr  # Bans idiomatic `if err := f(); err != nil`.
+    # - ireturn      # Flags generics (httpx.Bind[T]) and go-jet's BoolExpression.
     # - maintidx     # Overlaps with gocognit
     # - copyloopvar  # Obsolete since Go 1.22 (per-iteration loop variables)
     # - cyclop       # Duplicates gocyclo
@@ -133,6 +152,15 @@ linters:
     staticcheck:
       checks:
         - all # SA + S + ST + QF; the linter's default drops several ST checks.
+      # go-jet's DSL reads like SQL only with dot imports (SELECT, FROM(User)).
+      # Allowed here once instead of a //nolint per file; depguard still keeps
+      # both packages inside repository.go.
+      dot-import-whitelist:
+        - github.com/go-jet/jet/v2/postgres
+        - github.com/alta-prima-indonesia/template-go-back-end/internal/database/jet/table
+
+    exhaustive:
+      default-signifies-exhaustive: true # An explicit default: is a deliberate catch-all.
 
     sloglint:
       kv-only: true # Match existing style: slog.Error("msg", "key", val).
@@ -163,12 +191,44 @@ linters:
         - name: unused-parameter
         - name: use-any
         - name: use-errors-new
+        # revive defaults that the list above had dropped:
+        - name: exported
+        - name: empty-block
+        - name: errorf
+        - name: superfluous-else
+        - name: unreachable-code
+        - name: redefines-builtin-id
+        - name: dot-imports
+          arguments:
+            - allowed-packages:
+                - github.com/go-jet/jet/v2/postgres
+                - github.com/alta-prima-indonesia/template-go-back-end/internal/database/jet/table
+        # Bug catchers (zero findings today; they keep it that way):
+        - name: defer # defer in loops, recover() outside defer, defer of a call's result
+        - name: datarace # Named results captured by goroutines
+        - name: unconditional-recursion
+        - name: waitgroup-by-value
+        - name: use-waitgroup-go # Go 1.25 wg.Go(f) instead of Add/Done pairs
+        - name: atomic
+        - name: modifies-value-receiver
+        - name: string-of-int
+        - name: constant-logical-expr
+        - name: bool-literal-in-expr
+        - name: identical-branches
+        - name: identical-ifelseif-conditions
+        - name: identical-switch-conditions
+        - name: struct-tag
+        - name: time-equal
+        - name: redundant-import-alias
+        - name: unnecessary-format
 
     gocritic:
       enabled-tags:
         - diagnostic
         - style
         - performance
+        - experimental
+        - opinionated
       disabled-checks:
         - unnamedResult
         - hugeParam # Config is copied a handful of times at boot, never in hot paths.
@@ -276,15 +336,11 @@ linters:
     generated: strict # Skips files marked "Code generated ... DO NOT EDIT" (go-jet output in internal/database/jet).
     warn-unused: true
     rules:
-      # Tests: relaxed duplication and complexity checks.
-      - path: _test\.go
-        linters:
-          - dupl
-          - gocyclo
-          - gocognit
-          - funlen
-          - wrapcheck
-          - gochecknoglobals
+      # Tests follow the same rules as production code. A blanket _test.go
+      # rule for dupl/funlen/gocyclo/gocognit/wrapcheck/gochecknoglobals was
+      # removed: it suppressed nothing (warn-unused reported it on every run).
+      # If a table test outgrows funlen, split it or add a narrow rule here
+      # (path + linter + reason), not the old blanket one.
 
       # Entry point: startup failure must exit nonzero, and wiring may be long
       # as long as complexity stays low. NOTE: gochecknoglobals is intentionally
