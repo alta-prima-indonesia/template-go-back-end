@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	. "github.com/go-jet/jet/v2/postgres" //nolint:staticcheck // ST1001: go-jet's documented DSL style: SELECT, WHERE, AND read like SQL.
+	. "github.com/go-jet/jet/v2/postgres"
 
 	"github.com/alta-prima-indonesia/template-go-back-end/internal/database/dbtype"
 	"github.com/alta-prima-indonesia/template-go-back-end/internal/database/jet/model"
-	. "github.com/alta-prima-indonesia/template-go-back-end/internal/database/jet/table" //nolint:staticcheck // ST1001: tables read like SQL: FROM(User).
+	. "github.com/alta-prima-indonesia/template-go-back-end/internal/database/jet/table"
 )
 
 // Repository is the only place in the module that builds SQL, and the only

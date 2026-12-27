@@ -89,10 +89,11 @@ func (h *Handler) Update(c *echo.Context) error {
 }
 
 type listRequest struct {
+	httpx.PageQuery
+
 	Suspended string `query:"suspended" validate:"omitempty,oneof=true false"`
 	Q         string `query:"q"         validate:"max=100"`
 	Sort      string `query:"sort"      validate:"omitempty,oneof=name -name email -email createdAt -createdAt"`
-	httpx.PageQuery
 }
 
 // List handles GET /v1/users with optional filters, sort and paging:
