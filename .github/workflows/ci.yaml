@@ -6,7 +6,7 @@
 name: ci
 
 # Runs only for staging and main: promotion pull requests into them, and pushes to them. Pull requests
-# into development and pushes to development run no CI; `make check` is the gate before those.
+# into development and pushes to development run no CI; `make check` and `make test` are the gate before those.
 on:
   pull_request:
     branches: [staging, main]
