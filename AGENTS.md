@@ -14,12 +14,12 @@ Operating guide for AI agents and humans working in this repository. Read it ful
 1. Go 1.27+ and golangci-lint v2 installed.
 2. `cp .env.template .env` and set `API_KEY` (`openssl rand -hex 32`). Startup fails if a required value is missing or invalid.
 3. `make db-up` starts PostgreSQL with the databases `app` and `app_test`, then `make db-schema` builds the Prisma schema into `app` (local only). Any other PostgreSQL works if `.env` points to it.
-4. `make check` must be green. DB tests build the schema themselves in throwaway schemas of `app_test`.
+4. `make check` and `make test` must be green. DB tests build the schema themselves in throwaway schemas of `app_test`.
 5. `make dev`, then `curl localhost:8080/health`.
 
 ## 3. Golden Rules
 
-1. `make check` (lint + test) passes with **zero lint issues** before you finish. Do not add `//nolint` without a specific linter and a reason (`nolintlint` enforces both).
+1. `make check` (vet + lint) passes with **zero lint issues**, and `make test` passes, before you finish. Do not add `//nolint` without a specific linter and a reason (`nolintlint` enforces both).
 2. Pass `context.Context` as the first parameter of every function that does I/O, and propagate the request context (`c.Request().Context()`). Never store a context in a struct.
 3. Return errors and never panic. Wrap with `fmt.Errorf("doing x: %w", err)`. Only `cmd/server/main.go` may call `os.Exit`. `log.Fatal` is banned (forbidigo), because it skips graceful shutdown.
 4. Expected failures are `*httpx.Error` values (`httpx.NotFound`, `httpx.Conflict`, ...). Anything else becomes a logged 500 with a generic message. Never put internal detail in an error message: use `.WithCause(err)` instead.
@@ -69,7 +69,7 @@ The service declares the interface it needs (for example `type userStore interfa
 3. Bind and validate input with `req, err := httpx.Bind[CreateUserRequest](c)`, using `json`/`query`/`param` tags and `validate` rules.
 4. Map database errors in the service: `database.UniqueViolation` → `httpx.Conflict`, `database.ForeignKeyViolation` → `httpx.ReferenceNotFound`, `database.IsNotFound` → `httpx.NotFound`.
 5. Register it in `registerRoutes` on the `v1` group.
-6. Add tests and run `make check`.
+6. Add tests and run `make check` and `make test`.
 
 **Paginated list with filters**: embed `httpx.PageQuery` in the request struct and call `req.Normalize()`. In the repository, start from `Bool(true)` and `.AND(...)` one condition per filter that is set. Map `sort` through a whitelist, and add the id as a tie-breaker. Run the page query and a `COUNT(STAR)` with the same `WHERE`, then return `httpx.OKPage`. See `List` in `internal/modules/user`.
 
@@ -107,8 +107,8 @@ The service declares the interface it needs (for example `type userStore interfa
 
 ## 9. How to Verify a Change
 
-1. `make check`: lint with zero issues, and tests (DB tests need `TEST_DATABASE_URL`, which `.env` provides after `make db-up`).
-2. After a schema copy: `make jet`, then `make check`. CI fails if `internal/database/jet` does not match `db/prisma/migration.sql`.
+1. `make check`: vet and lint with zero issues. Then `make test` (DB tests need `TEST_DATABASE_URL`, which `.env` provides after `make db-up`).
+2. After a schema copy: `make jet`, then `make check` and `make test`. CI fails if `internal/database/jet` does not match `db/prisma/migration.sql`.
 3. `make test-race` when you touch concurrency.
 4. A change to the HTTP surface: `make dev` and `curl` the routes you touched, including the error paths.
 5. A change to the `Dockerfile`: `make docker-build`, run the image, and check that `docker inspect` shows it as healthy.

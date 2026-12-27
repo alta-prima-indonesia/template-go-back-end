@@ -9,7 +9,7 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 IMAGE   ?= template-go-back-end
 
 .DEFAULT_GOAL := help
-.PHONY: help dev run build start test test-race cover lint fix fmt check tidy upgrade \
+.PHONY: help dev run build start test test-race cover vet lint fix fmt check tidy upgrade \
         jet db-up db-down db-reset db-logs db-psql db-schema docker-build clean
 
 help: ## Show this help
@@ -29,7 +29,7 @@ start: build ## Build, then run the binary in production mode
 	APP_ENV=production ./bin/$(BINARY)
 
 # ── Quality gate ─────────────────────────────────────────────────────────────
-check: lint test ## The gate: lint + tests. Must pass before every commit
+check: vet lint ## The gate: vet + lint (no tests: run `make test`). Must pass before every commit
 
 test: ## Unit + DB tests (DB tests skip when TEST_DATABASE_URL is unset)
 	go test ./...
@@ -40,6 +40,9 @@ test-race: ## Tests with the race detector
 cover: ## Tests with coverage report (coverage.html)
 	go test -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out -o coverage.html
+
+vet: ## Fast compile check with go vet, test files included (no binary)
+	go vet ./...
 
 lint: ## golangci-lint, zero-issues gate (read-only)
 	golangci-lint run ./...
@@ -54,7 +57,7 @@ fmt: ## Formatters only (gofumpt + gci import order)
 tidy: ## go mod tidy
 	go mod tidy
 
-upgrade: ## Bump every module and tool, then `make check` before committing
+upgrade: ## Bump every module and tool, then `make check` and `make test` before committing
 	go get -u ./... && go get -u tool && go mod tidy
 
 # ── Schema (owned by Prisma, see db/prisma/README.md) ────────────────────────
