@@ -29,7 +29,7 @@ start: build ## Build, then run the binary in production mode
 	APP_ENV=production ./bin/$(BINARY)
 
 # ── Quality gate ─────────────────────────────────────────────────────────────
-check: vet lint ## The gate: vet + lint (no tests: run `make test`). Must pass before every commit
+check: lint ## The gate: lint, which includes go vet (no tests: run `make test`). Must pass before every commit
 
 test: ## Unit + DB tests (DB tests skip when TEST_DATABASE_URL is unset)
 	go test ./...

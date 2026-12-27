@@ -78,7 +78,7 @@ Run `make` (or `make help`) for the full list.
 | :--- | :--- |
 | `make dev` | Hot-reload server (air) |
 | `make run` | Run once with `go run` |
-| `make check` | **The gate**: vet + lint. Must pass before every commit. Does not run tests |
+| `make check` | **The gate**: lint (includes `go vet`). Must pass before every commit. Does not run tests |
 | `make vet` | Fast compile check with `go vet`, test files included |
 | `make test` / `make test-race` / `make cover` | Tests, with the race detector, with a coverage report |
 | `make lint` / `make fix` / `make fmt` | Lint (read-only), auto-fix, format only |

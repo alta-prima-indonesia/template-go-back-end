@@ -19,7 +19,7 @@ Operating guide for AI agents and humans working in this repository. Read it ful
 
 ## 3. Golden Rules
 
-1. `make check` (vet + lint) passes with **zero lint issues**, and `make test` passes, before you finish. Do not add `//nolint` without a specific linter and a reason (`nolintlint` enforces both).
+1. `make check` (lint, which includes `go vet`) passes with **zero lint issues**, and `make test` passes, before you finish. Do not add `//nolint` without a specific linter and a reason (`nolintlint` enforces both).
 2. Pass `context.Context` as the first parameter of every function that does I/O, and propagate the request context (`c.Request().Context()`). Never store a context in a struct.
 3. Return errors and never panic. Wrap with `fmt.Errorf("doing x: %w", err)`. Only `cmd/server/main.go` may call `os.Exit`. `log.Fatal` is banned (forbidigo), because it skips graceful shutdown.
 4. Expected failures are `*httpx.Error` values (`httpx.NotFound`, `httpx.Conflict`, ...). Anything else becomes a logged 500 with a generic message. Never put internal detail in an error message: use `.WithCause(err)` instead.
@@ -107,7 +107,7 @@ The service declares the interface it needs (for example `type userStore interfa
 
 ## 9. How to Verify a Change
 
-1. `make check`: vet and lint with zero issues. Then `make test` (DB tests need `TEST_DATABASE_URL`, which `.env` provides after `make db-up`).
+1. `make check`: lint with zero issues. Then `make test` (DB tests need `TEST_DATABASE_URL`, which `.env` provides after `make db-up`).
 2. After a schema copy: `make jet`, then `make check` and `make test`. CI fails if `internal/database/jet` does not match `db/prisma/migration.sql`.
 3. `make test-race` when you touch concurrency.
 4. A change to the HTTP surface: `make dev` and `curl` the routes you touched, including the error paths.
