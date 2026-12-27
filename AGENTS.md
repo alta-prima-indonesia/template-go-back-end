@@ -104,17 +104,24 @@ The service declares the interface it needs (for example `type userStore interfa
 | `internal/config/`, `.env.template` | Config validation and secret handling |
 | `db/prisma/migration.sql`, `internal/database/jet/` | Owned by the Prisma repo and generated from it; a hand edit diverges from the real database |
 | `tools/jetgen/` | Rewrites generated tables to drop the schema qualifier; tests rely on it |
-| `Dockerfile`, `.github/workflows/` | Image build and CI |
+| `Dockerfile`, `.github/workflows/` | Image build and CI (the `ci` workflow is currently disabled, see section 10) |
 
 ## 9. How to Verify a Change
 
 1. `make check`: lint with zero issues. Then `make test` (DB tests need `TEST_DATABASE_URL`, which `.env` provides after `make db-up`).
-2. After a schema copy: `make jet`, then `make check` and `make test`. CI fails if `internal/database/jet` does not match `db/prisma/migration.sql`.
+2. After a schema copy: `make jet`, then `make check` and `make test`. Commit the regenerated `internal/database/jet` with the schema copy: with CI disabled, nothing else catches a mismatch.
 3. `make test-race` when you touch concurrency.
-4. After bumping a module or Go: `make vuln` and `make tidy-check` (CI runs both on `staging` and `main`). A govulncheck finding in the standard library is fixed by raising the `go` line in `go.mod` and `GO_VERSION` in the `Dockerfile` to the patched release.
+4. After bumping a module or Go: `make vuln` and `make tidy-check` (nothing runs them for you while CI is disabled). A govulncheck finding in the standard library is fixed by raising the `go` line in `go.mod` and `GO_VERSION` in the `Dockerfile` to the patched release.
 5. A change to the HTTP surface: `make dev` and `curl` the routes you touched, including the error paths.
 6. A change to the `Dockerfile`: `make docker-build`, run the image, and check that `docker inspect` shows it as healthy.
 
 ## 10. Branches
 
-Changes flow `working branch → development → staging → main`. Branch from `development` and open the pull request against `development`. Changes reach `staging` and then `main` only through promotion pull requests, never through direct pushes. CI runs only on pull requests into `staging` and `main` and on pushes to them, not on `development`: run `make check` and `make test` before you open or merge a pull request into `development`, because nothing else checks the change there. The `staging` and `main` rulesets require one status check, `validate`: a job in `ci.yaml` that passes only when every other CI job passed. Keep that job name when you change the workflow.
+Changes flow `working branch → development → staging → main`. Branch from `development` and open the pull request against `development`. Changes reach `staging` and then `main` only through promotion pull requests, never through direct pushes.
+
+**CI is disabled on purpose.** The `ci` workflow (`.github/workflows/ci.yaml`) is turned off in the repository's GitHub Actions settings, and the `staging` and `main` rulesets require no status check. A pull request can therefore be merged without any automated check, so run these locally first:
+
+- Before you open or merge a pull request into `development`: `make check` and `make test`.
+- Before a promotion pull request into `staging` or `main`: `make check`, `make test-race` with `TEST_DATABASE_URL` set (otherwise the DB tests are skipped), `make vuln`, `make tidy-check` and `make docker-build`.
+
+If CI is enabled again, it runs on pull requests into `staging` and `main` and on pushes to them. Its `validate` job passes only when every other job passed: make it a required check in both rulesets, keep its name, and update this section.
