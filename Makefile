@@ -19,7 +19,7 @@ NILAWAY_VERSION     := v0.0.0-20261216182551-63d69da2df3d
 GORUN_TOOL          := GOTOOLCHAIN=$$(go env GOVERSION) go run
 
 .DEFAULT_GOAL := help
-.PHONY: help dev run build start test test-race cover lint lint-version fix fmt vuln nilaway tidy-check hooks check tidy upgrade \
+.PHONY: help dev run build start test test-race cover vet lint lint-version fix fmt vuln nilaway tidy-check hooks check tidy upgrade \
         jet db-up db-down db-reset db-logs db-psql db-schema docker-build clean
 
 help: ## Show this help
@@ -39,7 +39,7 @@ start: build ## Build, then run the binary in production mode
 	APP_ENV=production ./bin/$(BINARY)
 
 # ── Quality gate ─────────────────────────────────────────────────────────────
-check: lint test ## The gate: lint + tests. Must pass before every commit
+check: lint ## The gate: lint, which includes go vet (no tests: run `make test`). Must pass before every commit
 
 test: ## Unit + DB tests (DB tests skip when TEST_DATABASE_URL is unset)
 	go test ./...
@@ -50,6 +50,9 @@ test-race: ## Tests with the race detector
 cover: ## Tests with coverage report (coverage.html)
 	go test -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out -o coverage.html
+
+vet: ## Fast compile check with go vet, test files included (no binary)
+	go vet ./...
 
 lint: lint-version ## golangci-lint, zero-issues gate (read-only)
 	$(GOLANGCI_LINT) run ./...
@@ -84,7 +87,7 @@ hooks: ## Use .githooks/ (pre-commit: lint changed code) in this clone
 tidy: ## go mod tidy
 	go mod tidy
 
-upgrade: ## Bump every module and tool, then `make check` before committing
+upgrade: ## Bump every module and tool, then `make check` and `make test` before committing
 	go get -u ./... && go get -u tool && go mod tidy
 
 # ── Schema (owned by Prisma, see db/prisma/README.md) ────────────────────────
