@@ -1,6 +1,6 @@
 # Weekly update pull requests, grouped so each ecosystem opens at most one PR a week.
 # They target development (the repository default is main, which would skip the branch flow).
-# CI does not run on pull requests into development: check one out and run `make check` and `make test`
+# CI does not run on pull requests into development: check one out and run `make check`
 # before merging; CI runs on the promotion pull request into staging.
 #
 # Not covered, bump by hand: the `go` line in go.mod together with GO_VERSION in the Dockerfile,
